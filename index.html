@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>割り勘カフェ &amp; バル</title>
+<meta name="theme-color" content="#140b08">
+
+
+<!-- ===================== CSS（見た目の設定） ===================== -->
+<style>
+  /* ---- 色のまとめ（ここを変えると全体の雰囲気が変わります） ---- */
+  :root {
+    --night-1: #0d0706;   /* いちばん暗い夜の色 */
+    --night-2: #24130d;   /* 少し明るい焦げ茶 */
+    --amber:   #ffb45e;   /* 電球のアンバー */
+    --gold-1:  #ffe39a;   /* 明るいゴールド */
+    --gold-2:  #d99a3c;   /* 深いゴールド */
+    --rose:    #ff7a6b;   /* 夕暮れのローズ */
+    --text:    #fbf3e8;   /* 文字の色 */
+    --muted:   rgba(251, 243, 232, 0.6);
+    --glass:   rgba(255, 244, 230, 0.06);
+    --line-green: #06c755;
+    --num-font: "Outfit", "Hiragino Sans", sans-serif;
+    --title-font: "Playfair Display", Georgia, serif;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  html { background: #0d0706; }
+  body {
+    min-height: 100vh;
+    font-family: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    color: var(--text);
+    background: var(--night-1);
+    overflow-x: hidden;
+  }
+  /* 画面に固定された夜のグラデーション */
+  body::before {
+    content: "";
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      radial-gradient(120% 60% at 50% 0%, #3a1d12 0%, transparent 60%),
+      radial-gradient(80% 50% at 100% 100%, #2b0f18 0%, transparent 70%),
+      linear-gradient(180deg, var(--night-2) 0%, var(--night-1) 100%);
+  }
+
+  /* ---- 背景でゆっくり動く「ぼかした店の灯り（ボケ）」 ---- */
+  .bokeh { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  .bokeh span {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(28px);
+    opacity: 0.35;
+    animation: drift 18s ease-in-out infinite alternate;
+  }
+  .bokeh span:nth-child(1) { width: 220px; height: 220px; left: -60px;  top: 20%;  background: #ff9f43; animation-duration: 22s; }
+  .bokeh span:nth-child(2) { width: 160px; height: 160px; right: -40px; top: 8%;   background: #ff6b81; animation-duration: 17s; }
+  .bokeh span:nth-child(3) { width: 120px; height: 120px; left: 30%;    top: 55%;  background: #ffd36e; animation-duration: 25s; }
+  .bokeh span:nth-child(4) { width: 260px; height: 260px; right: -90px; bottom: 5%; background: #c0612f; animation-duration: 20s; }
+  .bokeh span:nth-child(5) { width: 90px;  height: 90px;  left: 10%;    bottom: 12%; background: #ffe0a3; animation-duration: 15s; }
+  .bokeh span:nth-child(6) { width: 70px;  height: 70px;  right: 25%;   top: 38%;  background: #ff8a5c; animation-duration: 19s; }
+  @keyframes drift {
+    0%   { transform: translate(0, 0) scale(1);      opacity: 0.25; }
+    50%  { opacity: 0.45; }
+    100% { transform: translate(40px, -60px) scale(1.2); opacity: 0.3; }
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 0 18px calc(48px + env(safe-area-inset-bottom));
+  }
+
+  /* ---- ヘッダー（写真） ---- */
+  .hero {
+    position: relative;
+    margin: 0 -18px;
+    height: 340px;
+    border-radius: 0 0 36px 36px;
+    overflow: hidden;
+    /* 写真が読み込めないときの予備のグラデーション */
+    background:
+      radial-gradient(circle at 25% 35%, rgba(255,190,110,0.55) 0 6%, transparent 7%),
+      radial-gradient(circle at 70% 25%, rgba(255,140,100,0.45) 0 4%, transparent 5%),
+      radial-gradient(circle at 55% 60%, rgba(255,220,150,0.35) 0 5%, transparent 6%),
+      linear-gradient(160deg, #5a2c17, #1d0e09);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  }
+  .hero-art {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    display: block;
+    animation: heroIn 1.4s ease both;
+  }
+  @keyframes heroIn { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
+  /* イラストの中の動き */
+  .hero-art .twinkle { animation: twinkle 4s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+  .hero-art .twinkle.d1 { animation-delay: -1s; animation-duration: 5s; }
+  .hero-art .twinkle.d2 { animation-delay: -2.5s; animation-duration: 6s; }
+  .hero-art .twinkle.d3 { animation-delay: -3.5s; animation-duration: 3.5s; }
+  @keyframes twinkle { from { opacity: 0.3; transform: scale(0.85); } to { opacity: 1; transform: scale(1.1); } }
+  .hero-art .lamp-glow { animation: flicker 5s ease-in-out infinite; }
+  @keyframes flicker { 0%,100% { opacity: 0.85; } 45% { opacity: 1; } 50% { opacity: 0.75; } 55% { opacity: 1; } }
+  .hero-art .bubble { animation: bubble 2.6s linear infinite; transform-box: fill-box; }
+  .hero-art .bubble.b2 { animation-delay: -0.9s; }
+  .hero-art .bubble.b3 { animation-delay: -1.7s; }
+  @keyframes bubble { from { transform: translateY(0); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-34px); opacity: 0; } }
+  .hero-art .spark { animation: spark 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes spark { 0%,100% { transform: scale(0.6) rotate(0deg); opacity: 0.5; } 50% { transform: scale(1.15) rotate(20deg); opacity: 1; } }
+
+  /* アイコン共通（SVG） */
+  .ico {
+    width: 1em; height: 1em;
+    fill: none; stroke: currentColor;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    flex: none;
+  }
+  .hero::after {
+    z-index: 1;   /* 写真の上に暗いグラデーションを重ねて文字を読みやすく */
+    content: "";
+    position: absolute; inset: 0;
+    background:
+      linear-gradient(180deg, rgba(13,7,6,0.15) 0%, rgba(13,7,6,0.35) 45%, rgba(13,7,6,0.95) 100%);
+  }
+  .hero-text {
+    position: absolute; left: 0; right: 0; bottom: 30px;
+    z-index: 2; text-align: center;
+    animation: rise 0.9s ease both;
+  }
+  .badge .ico { font-size: 13px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11px; letter-spacing: 0.25em;
+    padding: 6px 14px;
+    border-radius: 999px;
+    color: var(--gold-1);
+    background: rgba(0,0,0,0.35);
+    border: 1px solid rgba(255,227,154,0.35);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  .hero h1 {
+    margin: 12px 0 4px;
+    font-family: var(--title-font);
+    font-style: italic;
+    font-size: 40px;
+    line-height: 1.1;
+    background: linear-gradient(100deg, #fff6df, var(--gold-1) 40%, var(--amber) 80%);
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 30px rgba(255,180,94,0.25);
+  }
+  .hero p { margin: 0; font-size: 14px; color: var(--muted); letter-spacing: 0.1em; }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+  /* ---- すりガラスの入力カード ---- */
+  .field {
+    position: relative;
+    margin-top: 16px;
+    padding: 16px 16px 14px;
+    border-radius: 22px;
+    background: var(--glass);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.08);
+    transition: transform 0.35s cubic-bezier(.2,.8,.2,1), box-shadow 0.35s, background 0.35s;
+    animation: rise 0.7s ease both;
+  }
+  .field:nth-of-type(1) { animation-delay: 0.10s; }
+  .field:nth-of-type(2) { animation-delay: 0.18s; }
+  .field:nth-of-type(3) { animation-delay: 0.26s; }
+  .field:nth-of-type(4) { animation-delay: 0.34s; }
+  .field:nth-of-type(5) { animation-delay: 0.42s; }
+
+  /* カードの縁をネオン風のグラデーションで光らせる */
+  .field::before {
+    content: "";
+    position: absolute; inset: 0;
+    border-radius: inherit;
+    padding: 1.2px;
+    background: linear-gradient(135deg, rgba(255,200,120,0.55), rgba(255,255,255,0.06) 40%, rgba(255,122,107,0.45));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    transition: opacity 0.35s;
+    opacity: 0.7;
+  }
+  .field:hover { transform: translateY(-2px); }
+  .field:focus-within {
+    transform: translateY(-4px) scale(1.01);
+    background: rgba(255, 236, 210, 0.1);
+    box-shadow: 0 18px 40px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,200,120,0.4), 0 0 32px rgba(255,170,80,0.25);
+  }
+  .field:focus-within::before { opacity: 1; }
+
+  .field-head { display: flex; align-items: center; gap: 12px; }
+  .icon {
+    flex: none;
+    width: 40px; height: 40px;
+    display: grid; place-items: center;
+    border-radius: 14px;
+    font-size: 20px;
+    color: #2a1409;
+    background: linear-gradient(140deg, var(--gold-1), var(--amber));
+    box-shadow: 0 4px 14px rgba(255,170,80,0.35);
+    transition: transform 0.35s;
+  }
+  .field:focus-within .icon { transform: rotate(-8deg) scale(1.08); }
+  .field-head label { font-size: 15px; font-weight: 700; letter-spacing: 0.05em; }
+  .field-head .hint { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); margin-top: 2px; }
+
+  .input-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .input-row input {
+    flex: 1; min-width: 0;
+    font-family: var(--num-font);
+    font-size: 38px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--text);
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 16px;
+    padding: 8px 14px;
+    outline: none;
+    text-align: right;
+    transition: border-color 0.3s, box-shadow 0.3s;
+    -moz-appearance: textfield;
+  }
+  .input-row input::-webkit-outer-spin-button,
+  .input-row input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .input-row input:focus { border-color: rgba(255,200,120,0.6); box-shadow: inset 0 0 18px rgba(255,170,80,0.12); }
+  .unit { font-size: 16px; font-weight: 700; color: var(--gold-1); min-width: 1.6em; }
+
+  /* ＋ − ボタン */
+  .step {
+    flex: none;
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,227,154,0.35);
+    background: rgba(255,255,255,0.05);
+    color: var(--gold-1);
+    font-size: 18px;
+    display: grid; place-items: center;
+    cursor: pointer;
+    transition: transform 0.2s, background 0.2s, box-shadow 0.2s;
+  }
+  .step:hover { background: rgba(255,200,120,0.15); box-shadow: 0 0 16px rgba(255,180,94,0.35); }
+  .step:active { transform: scale(0.88); }
+
+  /* 端数の単位（チップ） */
+  .chips { display: flex; gap: 6px; margin-top: 12px; }
+  .chips input { display: none; }
+  .chips label {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    text-align: center;
+    padding: 11px 2px;
+    border-radius: 999px;
+    font-family: var(--num-font);
+    font-size: 14px; font-weight: 700;
+    color: var(--muted);
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    cursor: pointer;
+    transition: all 0.25s;
+  }
+  .chips label:hover { color: var(--text); transform: translateY(-2px); }
+  .chips input:checked + label {
+    color: #2a1409;
+    background: linear-gradient(140deg, var(--gold-1), var(--amber));
+    border-color: transparent;
+    box-shadow: 0 4px 16px rgba(255,170,80,0.4);
+  }
+
+  /* ---- 結果カード（ゴールドで華やかに） ---- */
+  .result {
+    position: relative;
+    margin-top: 28px;
+    padding: 24px 20px 20px;
+    border-radius: 28px;
+    overflow: hidden;
+    background:
+      radial-gradient(120% 80% at 50% 0%, rgba(255,200,110,0.22), transparent 60%),
+      linear-gradient(160deg, #3b1f10 0%, #1c0d07 100%);
+    box-shadow: 0 24px 60px rgba(0,0,0,0.55), 0 0 40px rgba(255,170,80,0.18);
+    animation: rise 0.8s 0.5s ease both;
+  }
+  .result::before {   /* 金色に光る縁 */
+    content: "";
+    position: absolute; inset: 0;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: linear-gradient(120deg, var(--gold-2), var(--gold-1), #fff6df, var(--gold-1), var(--gold-2));
+    background-size: 300% 100%;
+    animation: shimmer 6s linear infinite;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  .result::after {    /* ゆっくり横切る光の帯 */
+    content: "";
+    position: absolute; top: 0; bottom: 0; width: 40%;
+    left: -60%;
+    background: linear-gradient(100deg, transparent, rgba(255,240,200,0.10), transparent);
+    animation: sweep 5s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes shimmer { to { background-position: 300% 0; } }
+  @keyframes sweep { 0%, 40% { left: -60%; } 100% { left: 130%; } }
+
+  .result-title {
+    text-align: center;
+    font-family: var(--title-font);
+    font-style: italic;
+    font-size: 15px;
+    letter-spacing: 0.2em;
+    color: var(--gold-1);
+  }
+  .result-title .ico { font-size: 12px; margin: 0 8px; color: var(--amber); vertical-align: -1px; }
+
+  .pay {
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 14px;
+    padding: 14px;
+    border-radius: 18px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,227,154,0.14);
+  }
+  .pay .icon { width: 44px; height: 44px; font-size: 21px; }
+  .pay .who { flex: 1; font-size: 14px; line-height: 1.4; }
+  .pay .who small { display: block; color: var(--muted); font-size: 12px; }
+  .pay .money {
+    font-family: var(--num-font);
+    font-size: 36px; font-weight: 700;
+    background: linear-gradient(180deg, #fff6df 0%, var(--gold-1) 45%, var(--gold-2) 100%);
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 12px rgba(255,190,100,0.35));
+    white-space: nowrap;
+  }
+  .pay .money .yen { font-size: 18px; margin-left: 2px; }
+  .pay.pop { animation: pop 0.45s ease; }
+  @keyframes pop { 40% { transform: scale(1.03); } }
+
+  .summary {
+    display: flex; justify-content: space-between;
+    margin-top: 16px; padding-top: 14px;
+    border-top: 1px dashed rgba(255,227,154,0.25);
+    font-size: 13px; color: var(--muted);
+  }
+  .summary b { font-family: var(--num-font); color: var(--text); font-size: 15px; }
+  .error .ico { vertical-align: -2px; }
+  .error { text-align: center; color: #ffb4a6; font-size: 14px; padding: 18px 0 6px; }
+
+  /* ---- ボタン ---- */
+  .buttons { display: flex; flex-direction: column; gap: 12px; margin-top: 22px; }
+  .btn {
+    position: relative;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%;
+    padding: 18px;
+    border: none;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 16px; font-weight: 700;
+    letter-spacing: 0.06em;
+    text-decoration: none;
+    cursor: pointer;
+    overflow: hidden;
+    transition: transform 0.3s cubic-bezier(.2,.8,.2,1), box-shadow 0.3s, filter 0.3s;
+  }
+  .btn .ico { font-size: 21px; }
+  .btn-copy {
+    color: #2a1409;
+    background: linear-gradient(120deg, var(--gold-1), var(--amber) 60%, #ff9a5a);
+    box-shadow: 0 10px 28px rgba(255,160,70,0.35);
+  }
+  .btn-line {
+    color: #fff;
+    background: linear-gradient(120deg, #1fd96b, var(--line-green));
+    box-shadow: 0 10px 28px rgba(6,199,85,0.3);
+  }
+  .btn:hover { transform: translateY(-3px); filter: brightness(1.08); }
+  .btn-copy:hover { box-shadow: 0 16px 36px rgba(255,160,70,0.55); }
+  .btn-line:hover { box-shadow: 0 16px 36px rgba(6,199,85,0.5); }
+  .btn:active { transform: translateY(0) scale(0.97); }
+  .btn::after {   /* ボタンの上を流れる光 */
+    content: "";
+    position: absolute; top: 0; bottom: 0; width: 30%; left: -40%;
+    background: linear-gradient(100deg, transparent, rgba(255,255,255,0.45), transparent);
+    transform: skewX(-20deg);
+    transition: left 0.6s;
+  }
+  .btn:hover::after { left: 120%; }
+  .btn.disabled { opacity: 0.4; pointer-events: none; }
+
+  .footer { text-align: center; margin-top: 28px; font-size: 11px; color: rgba(251,243,232,0.35); letter-spacing: 0.15em; }
+
+  /* コピー完了のお知らせ */
+  .toast {
+    position: fixed; left: 50%; bottom: calc(32px + env(safe-area-inset-bottom));
+    z-index: 10;
+    transform: translate(-50%, 20px);
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 22px;
+    border-radius: 999px;
+    color: #2a1409;
+    font-weight: 700; font-size: 14px;
+    background: linear-gradient(120deg, var(--gold-1), var(--amber));
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4), 0 0 24px rgba(255,180,94,0.4);
+    opacity: 0;
+    transition: opacity 0.35s, transform 0.35s;
+    pointer-events: none;
+  }
+  .toast .ico { font-size: 18px; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* 紙吹雪 */
+  .confetti {
+    position: fixed; top: -10px; z-index: 9;
+    width: 8px; height: 12px; border-radius: 2px;
+    pointer-events: none;
+    animation: fall 1.6s ease-in forwards;
+  }
+  @keyframes fall { to { transform: translateY(105vh) rotate(720deg); opacity: 0.2; } }
+
+  /* 動きを減らす設定の人には、アニメーションを控えめに */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+
+<body>
+<!-- ===== アイコン集（SVG）：<use href="#i-名前"> で呼び出します ===== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-wallet" viewBox="0 0 24 24">
+    <path d="M4 7V6a2 2 0 0 1 2-2h11v3"/>
+    <rect x="3" y="7" width="18" height="13" rx="2.5"/>
+    <path d="M21 11h-4a2 2 0 0 0 0 4h4"/>
+    <circle cx="17" cy="13" r="0.6" fill="currentColor"/>
+  </symbol>
+  <symbol id="i-users" viewBox="0 0 24 24">
+    <circle cx="9" cy="8" r="3.5"/>
+    <path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/>
+    <circle cx="17" cy="9" r="2.6"/>
+    <path d="M17 14.2c2.6 0 4.5 2 4.5 4.8"/>
+  </symbol>
+  <symbol id="i-user" viewBox="0 0 24 24">
+    <circle cx="12" cy="8" r="4"/>
+    <path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7"/>
+  </symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24">
+    <path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>
+    <path d="M5 16h14"/>
+  </symbol>
+  <symbol id="i-scale" viewBox="0 0 24 24">
+    <path d="M12 3v17M7 21h10"/>
+    <path d="M4 9l16-4"/>
+    <path d="M4 9l-2.6 5.5a2.8 2.8 0 0 0 5.2 0z"/>
+    <path d="M20 5l-2.6 5.5a2.8 2.8 0 0 0 5.2 0z"/>
+  </symbol>
+  <symbol id="i-coins" viewBox="0 0 24 24">
+    <ellipse cx="9" cy="6" rx="6" ry="2.5"/>
+    <path d="M3 6v5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V6"/>
+    <ellipse cx="15" cy="14" rx="6" ry="2.5"/>
+    <path d="M9 14v4c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-4"/>
+  </symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24">
+    <path fill="currentColor" stroke="none" d="M12 1.5l2.7 7.8 7.8 2.7-7.8 2.7L12 22.5l-2.7-7.8L1.5 12l7.8-2.7z"/>
+  </symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24">
+    <rect x="9" y="9" width="12" height="12" rx="2.5"/>
+    <path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/>
+  </symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24">
+    <path d="M12 3.5c5 0 9 3.2 9 7.2s-4 7.2-9 7.2c-.8 0-1.6-.1-2.3-.2L5 20.5l1-4.1C4.2 15.1 3 13 3 10.7 3 6.7 7 3.5 12 3.5z"/>
+    <path d="M8 10.5h.01M12 10.5h.01M16 10.5h.01" stroke-width="2.6"/>
+  </symbol>
+  <symbol id="i-check" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9.5"/>
+    <path d="M7.5 12.3l3 3 6-6.3"/>
+  </symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9.5"/>
+    <path d="M12 7v6M12 16.5v.01"/>
+  </symbol>
+  <symbol id="i-cocktail" viewBox="0 0 24 24">
+    <path d="M4 4h16l-8 8.5z"/>
+    <path d="M12 12.5V20M8 20.5h8"/>
+    <circle cx="17.5" cy="4" r="2"/>
+  </symbol>
+</svg>
+
+<!-- 背景のボケ -->
+<div class="bokeh"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+
+<!-- ===================== HTML（画面の部品） ===================== -->
+<main class="app">
+
+  <header class="hero">
+    <!-- ===== ヘッダーのイラスト（夜景の見えるバーカウンターで乾杯） ===== -->
+    <svg class="hero-art" viewBox="0 0 400 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <!-- 夜空 -->
+        <linearGradient id="g-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#0f0820"/>
+          <stop offset="0.45" stop-color="#2b1238"/>
+          <stop offset="0.8" stop-color="#7a3322"/>
+          <stop offset="1" stop-color="#c2622c"/>
+        </linearGradient>
+        <!-- 窓の灯り（ビルの模様） -->
+        <pattern id="p-win" width="9" height="11" patternUnits="userSpaceOnUse">
+          <rect x="2" y="2" width="4" height="5" rx="0.6" fill="#ffc46b"/>
+        </pattern>
+        <!-- 光のボケ -->
+        <radialGradient id="g-bokeh">
+          <stop offset="0" stop-color="#ffe3a3" stop-opacity="0.95"/>
+          <stop offset="0.5" stop-color="#ffb05a" stop-opacity="0.45"/>
+          <stop offset="1" stop-color="#ff8a3d" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="g-bokeh-rose">
+          <stop offset="0" stop-color="#ffc0b5" stop-opacity="0.9"/>
+          <stop offset="0.55" stop-color="#ff6f7d" stop-opacity="0.35"/>
+          <stop offset="1" stop-color="#ff6f7d" stop-opacity="0"/>
+        </radialGradient>
+        <!-- ランプの光 -->
+        <radialGradient id="g-lamp" cx="0.5" cy="0.35" r="0.5">
+          <stop offset="0" stop-color="#ffd78a" stop-opacity="0.75"/>
+          <stop offset="0.4" stop-color="#ff9e45" stop-opacity="0.22"/>
+          <stop offset="1" stop-color="#ff9e45" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="g-shade" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#e8b360"/>
+          <stop offset="1" stop-color="#8a5422"/>
+        </linearGradient>
+        <!-- カウンター -->
+        <linearGradient id="g-wood" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#5a2e16"/>
+          <stop offset="0.25" stop-color="#3a1c0e"/>
+          <stop offset="1" stop-color="#140905"/>
+        </linearGradient>
+        <linearGradient id="g-edge" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#ffcf7a" stop-opacity="0"/>
+          <stop offset="0.5" stop-color="#ffe2a8" stop-opacity="0.9"/>
+          <stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/>
+        </linearGradient>
+        <!-- グラスの中のシャンパン -->
+        <linearGradient id="g-bubbly" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff1c2"/>
+          <stop offset="0.5" stop-color="#ffcf6a"/>
+          <stop offset="1" stop-color="#e09a35"/>
+        </linearGradient>
+        <linearGradient id="g-glass" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+          <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.04"/>
+          <stop offset="1" stop-color="#ffffff" stop-opacity="0.16"/>
+        </linearGradient>
+        <!-- ボトル -->
+        <linearGradient id="g-bottle-a" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#1d3524"/>
+          <stop offset="0.35" stop-color="#3f6b46"/>
+          <stop offset="1" stop-color="#0f1d13"/>
+        </linearGradient>
+        <linearGradient id="g-bottle-b" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#4a1d0e"/>
+          <stop offset="0.35" stop-color="#a4521f"/>
+          <stop offset="1" stop-color="#2a0f06"/>
+        </linearGradient>
+        <filter id="f-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+        <filter id="f-blur-s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.2"/></filter>
+
+        <!-- ビル街のかたち -->
+        <g id="city">
+          <rect x="0"   y="128" width="34" height="70"/>
+          <rect x="30"  y="104" width="26" height="94"/>
+          <rect x="54"  y="140" width="30" height="58"/>
+          <rect x="82"  y="92"  width="22" height="106"/>
+          <rect x="102" y="120" width="36" height="78"/>
+          <rect x="136" y="134" width="24" height="64"/>
+          <rect x="158" y="84"  width="30" height="114"/>
+          <rect x="186" y="116" width="28" height="82"/>
+          <rect x="212" y="100" width="22" height="98"/>
+          <rect x="232" y="138" width="34" height="60"/>
+          <rect x="264" y="96"  width="28" height="102"/>
+          <rect x="290" y="124" width="30" height="74"/>
+          <rect x="318" y="88"  width="24" height="110"/>
+          <rect x="340" y="132" width="32" height="66"/>
+          <rect x="370" y="110" width="30" height="88"/>
+        </g>
+        <!-- シャンパングラス -->
+        <g id="flute">
+          <path d="M-13 0 L13 0 Q14 40 3 62 L2 95 Q14 98 16 104 L-16 104 Q-14 98 -2 95 L-3 62 Q-14 40 -13 0 Z"
+                fill="url(#g-glass)" stroke="#fff3df" stroke-opacity="0.75" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M-11.5 16 L11.5 16 Q12 41 2 59 L-2 59 Q-12 41 -11.5 16 Z" fill="url(#g-bubbly)" opacity="0.95"/>
+          <ellipse cx="0" cy="16" rx="11.5" ry="1.6" fill="#fff6d8" opacity="0.9"/>
+          <path d="M-8 6 Q-9 30 -3 50" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.6" stroke-linecap="round"/>
+          <circle class="bubble"    cx="-3" cy="54" r="1.1" fill="#fffbe9"/>
+          <circle class="bubble b2" cx="2"  cy="56" r="0.9" fill="#fffbe9"/>
+          <circle class="bubble b3" cx="5"  cy="50" r="0.8" fill="#fffbe9"/>
+        </g>
+        <!-- ボトル -->
+        <path id="bottle" d="M-4 0 h8 v22 q10 5 10 16 v56 h-28 v-56 q0 -11 10 -16 z"/>
+      </defs>
+
+      <!-- 夜空と月 -->
+      <rect width="400" height="340" fill="url(#g-sky)"/>
+      <circle cx="318" cy="46" r="26" fill="#ffe7b8" opacity="0.18" filter="url(#f-blur)"/>
+      <circle cx="318" cy="46" r="12" fill="#fff3d6"/>
+      <circle cx="60" cy="30" r="1" fill="#fff" opacity="0.8"/>
+      <circle cx="140" cy="18" r="0.8" fill="#fff" opacity="0.6"/>
+      <circle cx="250" cy="34" r="1" fill="#fff" opacity="0.7"/>
+      <circle cx="370" cy="70" r="0.8" fill="#fff" opacity="0.6"/>
+
+      <!-- 遠くのビル街 -->
+      <g opacity="0.55" transform="translate(0 12) scale(1 0.9)">
+        <use href="#city" fill="#2a1530" transform="translate(-14 0)"/>
+      </g>
+      <use href="#city" fill="#120914"/>
+      <use href="#city" fill="url(#p-win)" opacity="0.6"/>
+
+      <!-- 街の光のボケ -->
+      <circle class="twinkle"    cx="48"  cy="150" r="22" fill="url(#g-bokeh)"/>
+      <circle class="twinkle d1" cx="120" cy="120" r="14" fill="url(#g-bokeh-rose)"/>
+      <circle class="twinkle d2" cx="262" cy="140" r="26" fill="url(#g-bokeh)"/>
+      <circle class="twinkle d3" cx="352" cy="118" r="16" fill="url(#g-bokeh-rose)"/>
+      <circle class="twinkle d1" cx="300" cy="170" r="12" fill="url(#g-bokeh)"/>
+      <circle class="twinkle d2" cx="150" cy="170" r="18" fill="url(#g-bokeh)"/>
+      <circle class="twinkle d3" cx="20"  cy="96"  r="10" fill="url(#g-bokeh)"/>
+      <circle class="twinkle"    cx="388" cy="160" r="20" fill="url(#g-bokeh-rose)"/>
+
+      <!-- 窓枠 -->
+      <g fill="none" stroke="#1a0c07" stroke-width="6">
+        <path d="M133 0 V188 M267 0 V188"/>
+      </g>
+      <path d="M0 6 H400" stroke="#1a0c07" stroke-width="12"/>
+
+      <!-- ペンダントランプ -->
+      <g>
+        <ellipse class="lamp-glow" cx="70" cy="90" rx="80" ry="95" fill="url(#g-lamp)"/>
+        <ellipse class="lamp-glow" cx="330" cy="90" rx="80" ry="95" fill="url(#g-lamp)" style="animation-delay:-2s"/>
+        <path d="M70 0 V36 M330 0 V36" stroke="#2a160c" stroke-width="1.5"/>
+        <path d="M58 36 h24 l12 22 h-48 z" fill="url(#g-shade)"/>
+        <path d="M318 36 h24 l12 22 h-48 z" fill="url(#g-shade)"/>
+        <ellipse cx="70" cy="58" rx="24" ry="3" fill="#fff0c4"/>
+        <ellipse cx="330" cy="58" rx="24" ry="3" fill="#fff0c4"/>
+        <circle cx="70" cy="62" r="6" fill="#fff6dc" filter="url(#f-blur-s)"/>
+        <circle cx="330" cy="62" r="6" fill="#fff6dc" filter="url(#f-blur-s)"/>
+      </g>
+
+      <!-- グラスの後ろの光 -->
+      <circle cx="200" cy="96" r="60" fill="url(#g-bokeh)" opacity="0.35"/>
+
+      <!-- ボトル -->
+      <use href="#bottle" fill="url(#g-bottle-a)" transform="translate(42 94)"/>
+      <use href="#bottle" fill="url(#g-bottle-b)" transform="translate(76 104) scale(0.9)"/>
+      <use href="#bottle" fill="url(#g-bottle-b)" transform="translate(326 100) scale(0.95)"/>
+      <use href="#bottle" fill="url(#g-bottle-a)" transform="translate(360 108) scale(0.85)"/>
+      <g stroke="#fff" stroke-opacity="0.35" stroke-width="1.5" stroke-linecap="round">
+        <path d="M36 136 V176 M71 141 V178 M321 140 V178 M355 146 V178"/>
+      </g>
+      <rect x="31" y="148" width="22" height="16" rx="2" fill="#f3e2c0" opacity="0.85"/>
+      <rect x="315" y="150" width="20" height="14" rx="2" fill="#f3e2c0" opacity="0.85"/>
+
+      <!-- 乾杯するグラス -->
+      <ellipse cx="200" cy="190" rx="58" ry="5" fill="#000" opacity="0.45" filter="url(#f-blur-s)"/>
+      <use href="#flute" transform="translate(186 86) rotate(14)"/>
+      <use href="#flute" transform="translate(214 86) rotate(-14)"/>
+      <!-- カチン！のきらめき -->
+      <g class="spark">
+        <path d="M200 66 l2.6 8.4 8.4 2.6 -8.4 2.6 -2.6 8.4 -2.6 -8.4 -8.4 -2.6 8.4 -2.6 z" fill="#fff8e0"/>
+      </g>
+      <circle cx="200" cy="77" r="16" fill="url(#g-bokeh)" opacity="0.8"/>
+      <circle class="twinkle d1" cx="183" cy="64" r="2" fill="#fff3cf"/>
+      <circle class="twinkle d2" cx="219" cy="62" r="1.6" fill="#fff3cf"/>
+      <circle class="twinkle d3" cx="208" cy="56" r="1.2" fill="#fff3cf"/>
+
+      <!-- カウンター -->
+      <rect x="0" y="190" width="400" height="150" fill="url(#g-wood)"/>
+      <rect x="0" y="188" width="400" height="3" fill="url(#g-edge)"/>
+      <path d="M0 214 H400" stroke="#000" stroke-opacity="0.35"/>
+    </svg>
+    <div class="hero-text">
+      <span class="badge"><svg class="ico"><use href="#i-cocktail"/></svg> CAFÉ &amp; BAR</span>
+      <h1>Warikan Night</h1>
+      <p>今夜のお会計を、スマートに。</p>
+    </div>
+  </header>
+
+  <!-- 合計金額 -->
+  <section class="field">
+    <div class="field-head">
+      <div class="icon"><svg class="ico"><use href="#i-wallet"/></svg></div>
+      <div><label for="total">合計金額</label><span class="hint">お店のレシートの金額</span></div>
+    </div>
+    <div class="input-row">
+      <input id="total" type="number" inputmode="numeric" min="0" value="30000">
+      <span class="unit">円</span>
+    </div>
+  </section>
+
+  <!-- 参加人数 -->
+  <section class="field">
+    <div class="field-head">
+      <div class="icon"><svg class="ico"><use href="#i-users"/></svg></div>
+      <div><label for="people">参加人数</label><span class="hint">自分も含めた全員の人数</span></div>
+    </div>
+    <div class="input-row">
+      <button class="step" data-target="people" data-step="-1" aria-label="1人減らす"><svg class="ico"><use href="#i-minus"/></svg></button>
+      <input id="people" type="number" inputmode="numeric" min="1" value="6">
+      <span class="unit">人</span>
+      <button class="step" data-target="people" data-step="1" aria-label="1人増やす"><svg class="ico"><use href="#i-plus"/></svg></button>
+    </div>
+  </section>
+
+  <!-- 多めに払う人 -->
+  <section class="field">
+    <div class="field-head">
+      <div class="icon"><svg class="ico"><use href="#i-crown"/></svg></div>
+      <div><label for="heavyCount">多めに払う人</label><span class="hint">上司・先輩など。いなければ 0</span></div>
+    </div>
+    <div class="input-row">
+      <button class="step" data-target="heavyCount" data-step="-1" aria-label="1人減らす"><svg class="ico"><use href="#i-minus"/></svg></button>
+      <input id="heavyCount" type="number" inputmode="numeric" min="0" value="2">
+      <span class="unit">人</span>
+      <button class="step" data-target="heavyCount" data-step="1" aria-label="1人増やす"><svg class="ico"><use href="#i-plus"/></svg></button>
+    </div>
+  </section>
+
+  <!-- 傾斜 -->
+  <section class="field">
+    <div class="field-head">
+      <div class="icon"><svg class="ico"><use href="#i-scale"/></svg></div>
+      <div><label for="ratio">傾斜（何倍払う？）</label><span class="hint">1.5 なら、ほかの人の1.5倍</span></div>
+    </div>
+    <div class="input-row">
+      <button class="step" data-target="ratio" data-step="-0.1" aria-label="0.1減らす"><svg class="ico"><use href="#i-minus"/></svg></button>
+      <input id="ratio" type="number" inputmode="decimal" min="1" step="0.1" value="1.5">
+      <span class="unit">倍</span>
+      <button class="step" data-target="ratio" data-step="0.1" aria-label="0.1増やす"><svg class="ico"><use href="#i-plus"/></svg></button>
+    </div>
+  </section>
+
+  <!-- 端数 -->
+  <section class="field">
+    <div class="field-head">
+      <div class="icon"><svg class="ico"><use href="#i-coins"/></svg></div>
+      <div><label>端数の切り上げ</label><span class="hint">集めやすい単位にそろえます</span></div>
+    </div>
+    <div class="chips">
+      <input type="radio" name="round" id="r1" value="1"><label for="r1">1円</label>
+      <input type="radio" name="round" id="r10" value="10"><label for="r10">10円</label>
+      <input type="radio" name="round" id="r100" value="100" checked><label for="r100">100円</label>
+      <input type="radio" name="round" id="r500" value="500"><label for="r500">500円</label>
+      <input type="radio" name="round" id="r1000" value="1000"><label for="r1000">1000円</label>
+    </div>
+  </section>
+
+  <!-- 結果 -->
+  <section class="result">
+    <div class="result-title"><svg class="ico"><use href="#i-star"/></svg>Tonight's Bill<svg class="ico"><use href="#i-star"/></svg></div>
+    <div id="result"></div>
+  </section>
+
+  <div class="buttons">
+    <button id="copyBtn" class="btn btn-copy"><svg class="ico"><use href="#i-copy"/></svg>LINE用にコピー</button>
+    <a id="lineBtn" class="btn btn-line" href="#" target="_blank" rel="noopener"><svg class="ico"><use href="#i-chat"/></svg>LINEで送る</a>
+  </div>
+
+  <p class="footer">CHEERS &amp; HAVE A GOOD NIGHT</p>
+</main>
+
+<div class="toast" id="toast"><svg class="ico"><use href="#i-check"/></svg>コピーしました！</div>
+
+<!-- ===================== JavaScript（計算と動き） ===================== -->
+<script>
+  // SVGアイコンを作る小さな関数（例：ico("crown")）
+  function ico(name) {
+    return '<svg class="ico"><use href="#i-' + name + '"/></svg>';
+  }
+
+  // ---------- 画面の部品 ----------
+  const totalInput  = document.getElementById("total");
+  const peopleInput = document.getElementById("people");
+  const heavyInput  = document.getElementById("heavyCount");
+  const ratioInput  = document.getElementById("ratio");
+  const resultBox   = document.getElementById("result");
+  const lineBtn     = document.getElementById("lineBtn");
+  const copyBtn     = document.getElementById("copyBtn");
+
+  let lineText = "";        // LINEに送る文章
+  let shown = {};           // 今画面に出ている金額（数字をなめらかに動かすため）
+
+  // 数字を「12,300」のようにカンマ区切りにする
+  function comma(n) { return Math.round(n).toLocaleString("ja-JP"); }
+  function yen(n)   { return comma(n) + "円"; }
+
+  // ＋ − ボタン
+  document.querySelectorAll(".step").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const input = document.getElementById(btn.dataset.target);
+      const step = Number(btn.dataset.step);
+      let value = Math.round((Number(input.value || 0) + step) * 10) / 10;
+      if (value < Number(input.min)) value = Number(input.min);
+      input.value = value;
+      calculate();
+    });
+  });
+
+  // ---------- 計算 ----------
+  function calculate() {
+    const total  = Number(totalInput.value);
+    const people = Math.floor(Number(peopleInput.value));
+    const heavy  = Math.floor(Number(heavyInput.value));
+    const ratio  = Number(ratioInput.value);
+    const unit   = Number(document.querySelector('input[name="round"]:checked').value);
+
+    // 入力チェック
+    if (!(total > 0) || !(people >= 1)) return showError("合計金額と人数を入力してください");
+    if (heavy < 0 || heavy > people)    return showError("多めに払う人は 0〜参加人数 の間にしてください");
+    if (!(ratio >= 1))                  return showError("傾斜は 1 以上にしてください");
+
+    const normal = people - heavy;               // ふつうに払う人の数
+    // ふつうの人を「1口」、多めの人を「ratio口」と考えて、合計を口数で割る
+    const onePortion = total / (normal + heavy * ratio);
+    // 端数は切り上げ（幹事さんが損しないように）
+    const normalPay = Math.ceil(onePortion / unit) * unit;
+    const heavyPay  = Math.ceil(onePortion * ratio / unit) * unit;
+    const collected = normalPay * normal + heavyPay * heavy;
+    const extra = collected - total;
+
+    // 結果を表示
+    let html = "";
+    if (heavy > 0) {
+      html += payRow("heavy", "crown", "多めの方", heavy + "人", heavyPay);
+    }
+    if (normal > 0) {
+      html += payRow("normal", "user", heavy > 0 ? "その他の方" : "お一人あたり", normal + "人", normalPay);
+    }
+    html += '<div class="summary"><span>集金合計 <b>' + yen(collected) +
+            '</b></span><span>おつり <b>' + yen(extra) + '</b></span></div>';
+    resultBox.innerHTML = html;
+
+    // 数字をなめらかに動かす
+    if (heavy > 0)  animateNumber("heavy", heavyPay);
+    if (normal > 0) animateNumber("normal", normalPay);
+
+    // LINE用の文章
+    lineText = "🍻 今夜の精算です！\n" +
+               "合計：" + yen(total) + "（" + people + "人）\n\n";
+    if (heavy > 0)  lineText += "👑 多めの方（" + heavy + "人）：" + yen(heavyPay) + "\n";
+    if (normal > 0) lineText += "🙂 " + (heavy > 0 ? "その他の方" : "お一人") + "（" + normal + "人）：" + yen(normalPay) + "\n";
+    lineText += "\nお支払いよろしくお願いします🙏";
+
+    lineBtn.href = "https://line.me/R/msg/text/?" + encodeURIComponent(lineText);
+    lineBtn.classList.remove("disabled");
+    copyBtn.classList.remove("disabled");
+  }
+
+  function payRow(key, icon, who, count, money) {
+    return '<div class="pay" id="pay-' + key + '">' +
+             '<div class="icon">' + ico(icon) + '</div>' +
+             '<div class="who">' + who + '<small>' + count + '</small></div>' +
+             '<div class="money"><span id="num-' + key + '">' + comma(shown[key] || money) + '</span><span class="yen">円</span></div>' +
+           '</div>';
+  }
+
+  // 数字が前の値から新しい値へカウントアップする演出
+  function animateNumber(key, to) {
+    const el = document.getElementById("num-" + key);
+    const from = shown[key] || to;
+    shown[key] = to;
+    if (from === to) return;
+    document.getElementById("pay-" + key).classList.add("pop");
+    const start = performance.now();
+    const duration = 450;
+    function frame(now) {
+      const t = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = comma(from + (to - from) * eased);
+      if (t < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function showError(message) {
+    resultBox.innerHTML = '<div class="error"><svg class="ico"><use href="#i-alert"/></svg> ' + message + '</div>';
+    lineText = "";
+    lineBtn.href = "#";
+    lineBtn.classList.add("disabled");
+    copyBtn.classList.add("disabled");
+  }
+
+  // ---------- コピーボタン ----------
+  copyBtn.addEventListener("click", async function () {
+    if (!lineText) return;
+    try {
+      await navigator.clipboard.writeText(lineText);
+    } catch (e) {
+      // 古いブラウザ向けの予備の方法
+      const area = document.createElement("textarea");
+      area.value = lineText;
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+    const toast = document.getElementById("toast");
+    toast.classList.add("show");
+    setTimeout(function () { toast.classList.remove("show"); }, 1600);
+    celebrate();
+  });
+
+  // コピーしたときに紙吹雪を降らせる
+  function celebrate() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const colors = ["#ffe39a", "#ffb45e", "#ff7a6b", "#fff6df", "#d99a3c"];
+    for (let i = 0; i < 36; i++) {
+      const c = document.createElement("div");
+      c.className = "confetti";
+      c.style.left = Math.random() * 100 + "vw";
+      c.style.background = colors[i % colors.length];
+      c.style.animationDelay = Math.random() * 0.4 + "s";
+      c.style.animationDuration = 1.2 + Math.random() * 0.8 + "s";
+      document.body.appendChild(c);
+      setTimeout(function () { c.remove(); }, 2600);
+    }
+  }
+
+  // 入力が変わったら自動で再計算
+  document.querySelectorAll("input").forEach(function (el) {
+    el.addEventListener("input", calculate);
+  });
+
+  calculate(); // 最初に1回計算しておく
+</script>
+</body>
+</html>
